@@ -1,0 +1,14 @@
+{
+  "name": "apna-cheeta-camp-civic-portal",
+  "version": "2.5.0",
+  "private": true,
+  "description": "Community complaint portal for Cheeta Camp\u2013Trombay",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}

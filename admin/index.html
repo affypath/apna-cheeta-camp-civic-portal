@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nagar Sevak Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="/admin/style.css"></head>
+<body>
+<div id="login" class="login"><div class="loginbox"><div class="lock">🔐</div><h1>Nagar Sevak</h1><p>Complaint management dashboard</p><input id="u" value="admin"><input id="p" type="password" value="admin123"><button id="loginBtn">Login</button><small>Change the default password before real deployment.</small><div id="loginMsg"></div></div></div>
+<div id="app" hidden>
+<header><div><b>Apna Cheeta Camp</b><span>Nagar Sevak · Civic Complaint Dashboard</span></div><div class="headactions"><a href="/citizen/">Citizen Portal</a><button id="logout">Logout</button></div></header>
+<main>
+<div class="title"><div><div class="eyebrow">ADMIN CONSOLE</div><h1>Complaint Dashboard</h1><p>Review reports, locations and resolution status.</p></div><button id="refresh">↻ Refresh</button></div>
+<section class="stats"><div><span>Total</span><b id="total">0</b></div><div><span>Pending</span><b id="pending">0</b></div><div><span>In Progress</span><b id="progress">0</b></div><div><span>Resolved</span><b id="resolved">0</b></div></section>
+<section class="grid"><div class="panel mapwrap"><div class="paneltitle"><b>Complaint locations</b><span>GPS reports only</span></div><div id="map"></div></div>
+<div class="panel"><div class="paneltitle"><b>Complaints</b><span id="countLabel"></span></div><div class="filters"><input id="search" placeholder="Search ID, category, description"><select id="statusFilter"><option>All</option><option>Pending</option><option>In Progress</option><option>Resolved</option></select></div><div id="list"></div></div></section>
+</main></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/admin/app.js"></script>
+</body></html>
