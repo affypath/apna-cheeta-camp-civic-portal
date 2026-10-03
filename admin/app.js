@@ -1,134 +1,20 @@
-(() => {
-  "use strict";
-  let token = sessionStorage.getItem("adminToken");
-  let map = null;
-  let markers = [];
-  const el = id => document.getElementById(id);
-
-  document.addEventListener("DOMContentLoaded", () => {
-    const loginBtn = el("loginBtn");
-    const logoutBtn = el("logout");
-    const refreshBtn = el("refresh");
-    const search = el("search");
-    const statusFilter = el("statusFilter");
-
-    if (loginBtn) loginBtn.addEventListener("click", doLogin);
-    if (logoutBtn) logoutBtn.addEventListener("click", () => {
-      sessionStorage.removeItem("adminToken");
-      location.reload();
-    });
-    if (refreshBtn) refreshBtn.addEventListener("click", load);
-    if (search) search.addEventListener("input", load);
-    if (statusFilter) statusFilter.addEventListener("change", load);
-
-    if (token) showApp();
-  });
-
-  async function doLogin() {
-    const msg = el("loginMsg");
-    const btn = el("loginBtn");
-    if (msg) msg.textContent = "Signing in...";
-    if (btn) btn.disabled = true;
-    try {
-      const r = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: el("u").value.trim(), password: el("p").value })
-      });
-      const d = await r.json();
-      if (!r.ok || !d.token) throw new Error(d.error || "Login failed");
-      sessionStorage.setItem("adminToken", d.token);
-      token = d.token;
-      if (msg) msg.textContent = "Login successful";
-      showApp();
-    } catch (e) {
-      if (msg) msg.textContent = "Login error: " + (e.message || e);
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
-  function showApp() {
-    el("login").hidden = true;
-    el("app").hidden = false;
-    setTimeout(initMap, 100);
-    load();
-  }
-
-  function initMap() {
-    if (map || typeof window.L === "undefined") return;
-    map = L.map("map").setView([19.047, 72.928], 15);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-  }
-
-  async function load() {
-    if (!token) return;
-    try {
-      const r = await fetch("/api/admin/complaints", { headers: { Authorization: "Bearer " + token } });
-      if (r.status === 401) {
-        sessionStorage.removeItem("adminToken");
-        location.reload();
-        return;
-      }
-      if (!r.ok) throw new Error("Could not load complaints");
-      const rows = await r.json();
-      el("total").textContent = rows.length;
-      el("pending").textContent = rows.filter(x => x.status === "Pending").length;
-      el("progress").textContent = rows.filter(x => x.status === "In Progress").length;
-      el("resolved").textContent = rows.filter(x => x.status === "Resolved").length;
-      const q = el("search").value.toLowerCase();
-      const sf = el("statusFilter").value;
-      const filtered = rows.filter(x => (sf === "All" || x.status === sf) && (`${x.id} ${x.category} ${x.description || ""}`).toLowerCase().includes(q));
-      el("countLabel").textContent = filtered.length + " shown";
-      el("list").innerHTML = filtered.map(x => {
-        const cls = x.status === "Pending" ? "pending" : x.status === "Resolved" ? "resolved" : "inprogress";
-        const lat = Number(x.latitude), lon = Number(x.longitude);
-        const hasGps = validGps(x.latitude, x.longitude);
-        return `<article class="item"><div class="itemtop"><div><h3>${esc(x.id)} · ${esc(x.category)}</h3><div class="meta">${new Date(x.created_at).toLocaleString()}<br>${hasGps ? `📍 ${lat.toFixed(5)}, ${lon.toFixed(5)}` : "📍 GPS not captured"}<br>${esc(x.description) || "No description"}<br>Expected: ${esc(x.expected_days)}</div></div><span class="status ${cls}">${esc(x.status)}</span></div>${x.photo_path ? `<img class="thumb" src="${esc(x.photo_path)}">` : ""}${x.audio_path ? `<audio class="audio" controls src="${esc(x.audio_path)}"></audio>` : ""}<div class="actions"><select class="statusSelect" data-id="${esc(x.id)}"><option ${x.status === "Pending" ? "selected" : ""}>Pending</option><option ${x.status === "In Progress" ? "selected" : ""}>In Progress</option><option ${x.status === "Resolved" ? "selected" : ""}>Resolved</option></select>${hasGps ? `<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}">Open location ↗</a>` : ""}</div></article>`;
-      }).join("") || "<p class='meta'>No complaints found.</p>";
-      document.querySelectorAll(".statusSelect").forEach(s => s.addEventListener("change", () => updateStatus(s.dataset.id, s.value)));
-      drawMarkers(rows);
-    } catch (e) {
-      el("list").innerHTML = `<p class="meta">${esc(e.message || e)}</p>`;
-    }
-  }
-
-  function drawMarkers(rows) {
-    initMap();
-    if (!map || typeof window.L === "undefined") return;
-    markers.forEach(m => m.remove());
-    markers = [];
-    rows.forEach(x => {
-      const lat = Number(x.latitude), lon = Number(x.longitude);
-      if (!validGps(x.latitude, x.longitude)) return;
-      const m = L.marker([lat, lon]).addTo(map).bindPopup(`<b>${esc(x.id)}</b><br>${esc(x.category)}<br>Status: ${esc(x.status)}`);
-      markers.push(m);
-    });
-    setTimeout(() => map.invalidateSize(), 50);
-    if (markers.length) {
-      const group = L.featureGroup(markers);
-      map.fitBounds(group.getBounds().pad(0.25), {maxZoom: 17});
-    } else {
-      map.setView([19.047, 72.928], 15);
-    }
-  }
-
-  async function updateStatus(id, status) {
-    await fetch("/api/admin/complaints/" + encodeURIComponent(id), {
-      method: "PATCH",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ status })
-    });
-    load();
-  }
-
-  function validGps(lat, lon) {
-    if (lat === null || lon === null || lat === undefined || lon === undefined || lat === "" || lon === "") return false;
-    const a = Number(lat), b = Number(lon);
-    return Number.isFinite(a) && Number.isFinite(b) && a >= -90 && a <= 90 && b >= -180 && b <= 180 && !(a === 0 && b === 0);
-  }
-
-  function esc(s) {
-    return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[m]));
-  }
-})();
+(()=>{'use strict';const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];let token=sessionStorage.getItem('adminToken'),rows=[],map,markers=[],drawerMap;const survey=[['Water Supply',399,75.71],['Roads',234,44.40],['Garbage',138,26.19],['Drainage / Waterlogging',80,15.18],['Street Lights',56,10.63],['Public Toilets',37,7.02],['Transport',31,5.88],['Healthcare',23,4.36],['Education',22,4.17]];
+$('#loginForm').onsubmit=async e=>{e.preventDefault();$('#loginMsg').textContent='Signing in…';$('#loginBtn').disabled=true;try{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#u').value.trim(),password:$('#p').value})}),d=await r.json();if(!r.ok)throw Error(d.error);token=d.token;sessionStorage.setItem('adminToken',token);showApp()}catch(e){$('#loginMsg').textContent=e.message}finally{$('#loginBtn').disabled=false}};
+$('#logout').onclick=()=>{sessionStorage.removeItem('adminToken');location.reload()};$('#refresh').onclick=load;$('#menu').onclick=()=>$('#app>aside').classList.toggle('open');$$('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));$$('[data-jump]').forEach(b=>b.onclick=()=>switchView(b.dataset.jump));
+function switchView(v){$$('.view').forEach(x=>x.classList.toggle('active',x.id===v));$$('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===v));$('#pageTitle').textContent=({overview:'Overview',complaints:'Complaints',mapview:'Map View',analytics:'Analytics',community:'Community Insights'})[v];$('#app>aside').classList.remove('open');if(v==='mapview')setTimeout(()=>{initMap();map.invalidateSize();drawMap()},80)}
+if(token)showApp();function showApp(){$('#login').hidden=true;$('#app').hidden=false;load()}
+async function load(){try{const r=await fetch('/api/admin/complaints',{headers:{Authorization:'Bearer '+token}});if(r.status===401){sessionStorage.removeItem('adminToken');location.reload();return}if(!r.ok)throw Error('Could not load complaints');rows=await r.json();renderAll()}catch(e){toast(e.message)}}
+function renderAll(){const count=s=>rows.filter(x=>x.status===s).length;$('#total').textContent=rows.length;$('#submitted').textContent=count('Submitted')+count('Pending');$('#assigned').textContent=count('Assigned');$('#progress').textContent=count('In Progress');$('#resolved').textContent=count('Resolved');const cats=[...new Set(rows.map(x=>x.category))].sort();for(const id of ['categoryFilter','mapCategory']){const e=$('#'+id),cur=e.value;e.innerHTML='<option value="All">All categories</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join('');e.value=cats.includes(cur)?cur:'All'}renderRecent();renderTable();renderAnalytics();renderSurvey();if(map)drawMap()}
+function renderRecent(){$('#recent').innerHTML=rows.slice(0,6).map(x=>`<div class="recentItem" data-open="${x.id}"><div><b>${esc(x.id)} · ${esc(x.category)}</b><small>${esc(x.description||'No description')}</small></div>${pill(x.status)}<small>${fmt(x.created_at)}</small></div>`).join('')||'<p class="note">No complaints submitted yet.</p>';bindOpen();const counts=categoryCounts(rows).slice(0,7),max=Math.max(1,...counts.map(x=>x[1]));$('#miniChart').innerHTML=counts.map(([n,c])=>chartRow(n,c,max)).join('')||'<p class="note">Category data will appear after complaints are submitted.</p>'}
+for(const id of ['search','categoryFilter','statusFilter','sort'])$('#'+id).addEventListener(id==='search'?'input':'change',renderTable);
+function renderTable(){let f=[...rows],q=$('#search').value.toLowerCase(),cf=$('#categoryFilter').value,sf=$('#statusFilter').value;f=f.filter(x=>(cf==='All'||x.category===cf)&&(sf==='All'||normStatus(x.status)===sf)&&(`${x.id} ${x.category} ${x.description||''}`).toLowerCase().includes(q));if($('#sort').value==='old')f.reverse();$('#countLabel').textContent=`${f.length} complaint${f.length===1?'':'s'}`;$('#complaintRows').innerHTML=f.map(x=>`<tr data-open="${x.id}"><td><b>${esc(x.id)}</b><small>${esc((x.description||'No description').slice(0,55))}</small></td><td>${esc(x.category)}</td><td>${fmt(x.created_at)}</td><td><div class="evidence">${x.photo_path?'<span>Photo</span>':''}${x.audio_path?'<span>Audio</span>':''}${!x.photo_path&&!x.audio_path?'—':''}</div></td><td>${validGps(x.latitude,x.longitude)?'📍 GPS':'—'}</td><td>${pill(normStatus(x.status))}</td></tr>`).join('')||'<tr><td colspan="6">No complaints match these filters.</td></tr>';bindOpen()}
+function bindOpen(){$$('[data-open]').forEach(x=>x.onclick=()=>openDrawer(x.dataset.open))}
+function openDrawer(id){const x=rows.find(r=>r.id===id);if(!x)return;$('#drawerBody').innerHTML=`<small class="drawerMeta">COMPLAINT DETAIL</small><h2>${esc(x.id)}</h2><div class="drawerMeta">${fmt(x.created_at)} · ${esc(x.category)}</div>${x.photo_path?`<img class="drawerPhoto" src="${esc(x.photo_path)}" alt="Complaint evidence">`:''}<p>${esc(x.description||'No text description provided.')}</p>${x.audio_path?`<audio controls src="${esc(x.audio_path)}"></audio>`:''}<div class="detailGrid"><div><small>STATUS</small><b>${esc(normStatus(x.status))}</b></div><div><small>LOCATION</small><b>${validGps(x.latitude,x.longitude)?'GPS attached':'Not provided'}</b></div><div><small>ESTIMATE</small><b>${esc(x.expected_days||'—')}</b></div><div><small>UPDATED</small><b>${fmt(x.updated_at)}</b></div></div>${validGps(x.latitude,x.longitude)?'<div id="drawerMap" class="drawerMap"></div>':''}<label class="statusControl">Update status<select id="drawerStatus"><option>Submitted</option><option>Assigned</option><option>In Progress</option><option>Resolved</option></select></label><div class="history"><h4>Status history</h4>${(x.status_history||[{status:x.status,at:x.created_at}]).map(h=>`<div class="historyItem"><b>${esc(normStatus(h.status))}</b><span>${fmt(h.at)}</span></div>`).join('')}</div>`;$('#drawerStatus').value=normStatus(x.status);$('#drawerStatus').onchange=e=>updateStatus(x.id,e.target.value);$('#drawer').classList.add('open');$('#drawerShade').classList.add('open');if(validGps(x.latitude,x.longitude))setTimeout(()=>{drawerMap?.remove();drawerMap=L.map('drawerMap').setView([+x.latitude,+x.longitude],17);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(drawerMap);L.marker([+x.latitude,+x.longitude]).addTo(drawerMap)},80)}
+$('#closeDrawer').onclick=closeDrawer;$('#drawerShade').onclick=closeDrawer;function closeDrawer(){$('#drawer').classList.remove('open');$('#drawerShade').classList.remove('open')}
+async function updateStatus(id,status){try{const r=await fetch('/api/admin/complaints/'+encodeURIComponent(id),{method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({status})}),d=await r.json();if(!r.ok)throw Error(d.error);toast('Status updated');closeDrawer();await load();openDrawer(id)}catch(e){toast(e.message)}}
+function initMap(){if(map||!window.L)return;map=L.map('adminMap').setView([19.047,72.928],15);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);$('#mapCategory').onchange=drawMap;$('#mapStatus').onchange=drawMap;$('#fitMap').onclick=fitMap}
+function drawMap(){initMap();markers.forEach(m=>m.remove());markers=[];const cf=$('#mapCategory').value,sf=$('#mapStatus').value;const f=rows.filter(x=>validGps(x.latitude,x.longitude)&&(cf==='All'||x.category===cf)&&(sf==='All'||normStatus(x.status)===sf));f.forEach(x=>{const color={Submitted:'#e69b58',Assigned:'#5c8ec8','In Progress':'#c3a94d',Resolved:'#4b9a6b'}[normStatus(x.status)]||'#0b5d4b';const icon=L.divIcon({className:'',html:`<div style="width:16px;height:16px;background:${color};border:3px solid white;border-radius:50%;box-shadow:0 2px 7px #0004"></div>`,iconSize:[16,16],iconAnchor:[8,8]});const m=L.marker([+x.latitude,+x.longitude],{icon}).addTo(map).bindPopup(`<b>${esc(x.id)}</b><br>${esc(x.category)}<br>${esc(normStatus(x.status))}`);m.on('click',()=>{});markers.push(m)});$('#mapCount').textContent=`${f.length} mapped complaint${f.length===1?'':'s'}`;fitMap()}
+function fitMap(){if(!map)return;if(markers.length)map.fitBounds(L.featureGroup(markers).getBounds().pad(.2),{maxZoom:17});else map.setView([19.047,72.928],15)}
+function renderAnalytics(){const cc=categoryCounts(rows),max=Math.max(1,...cc.map(x=>x[1]));$('#categoryChart').innerHTML=cc.map(([n,c])=>chartRow(n,c,max)).join('')||'<p class="note">No complaint data yet.</p>';const statuses=['Submitted','Assigned','In Progress','Resolved'];$('#statusChart').innerHTML=statuses.map(s=>`<div class="statusRow"><span>${pill(s)} ${s}</span><b>${rows.filter(x=>normStatus(x.status)===s).length}</b></div>`).join('');const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const key=d.toISOString().slice(0,10);days.push([d.toLocaleDateString(undefined,{day:'numeric',month:'short'}),rows.filter(x=>String(x.created_at).slice(0,10)===key).length])}const mx=Math.max(1,...days.map(x=>x[1]));$('#trendChart').innerHTML=days.map(([d,c])=>`<div class="trendCol"><div class="trendBar" title="${c} complaint(s)" style="height:${Math.max(2,c/mx*100)}%"></div><small>${d}</small></div>`).join('')}
+function renderSurvey(){$('#surveyChart').innerHTML=survey.map(([n,c,p])=>`<div class="chartRow"><span>${n}</span><div class="chartTrack"><div class="chartFill" style="width:${p}%"></div></div><b>${p.toFixed(2)}%</b></div>`).join('')}
+function categoryCounts(a){const m={};a.forEach(x=>m[x.category]=(m[x.category]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])}function chartRow(n,c,max){return`<div class="chartRow"><span>${esc(n)}</span><div class="chartTrack"><div class="chartFill" style="width:${c/max*100}%"></div></div><b>${c}</b></div>`}function pill(s){s=normStatus(s);return`<span class="status ${s.replace(/\s/g,'')}">${esc(s)}</span>`}function normStatus(s){return s==='Pending'?'Submitted':s||'Submitted'}function validGps(a,b){if(a==null||b==null||a===''||b==='')return false;a=Number(a);b=Number(b);return Number.isFinite(a)&&Number.isFinite(b)&&a>=-90&&a<=90&&b>=-180&&b<=180&&!(a===0&&b===0)}function fmt(d){try{return new Date(d).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}catch{return'—'}}function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2200)}renderSurvey();})();

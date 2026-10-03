@@ -1,81 +1,16 @@
-<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Apna Cheeta Camp</title><link rel="stylesheet" href="/citizen/style.css"></head>
-<body>
-<div class="app">
-<header class="topbar">
-  <div><div class="brand">Apna Cheeta Camp</div><div class="sub">Community Complaint Portal</div></div>
-  <a href="/admin/" class="adminlink">Nagar Sevak</a>
-</header>
-<main>
-<section class="hero">
-  <div class="pill">📍 Cheeta Camp · Trombay</div>
-  <h1>Apne area ki problem<br>report karein.</h1>
-  <p>Photo, location aur description ke saath complaint submit karein.</p>
-</section>
-
-<section class="quick">
-  <button onclick="scrollToId('report')"><span>➕</span><b>Report Problem</b><small>New complaint</small></button>
-  <button onclick="scrollToId('trackBox')"><span>🔎</span><b>Track Complaint</b><small>Status check</small></button>
-  <button onclick="scrollToId('help')"><span>☎️</span><b>Help</b><small>Emergency & support</small></button>
-</section>
-
-<section class="card" id="report">
-  <div class="sectionhead"><div><h2>Report a problem</h2><p>Sirf zaroori details dein.</p></div><span class="step">1 / 1</span></div>
-  <form id="form" enctype="multipart/form-data">
-    <label>Problem category</label>
-    <select name="category" id="category" required>
-      <option value="">Select problem</option>
-      <option>Street Light</option><option>Water Supply</option><option>Road / Pothole</option>
-      <option>Garbage / Waste</option><option>Drainage / Waterlogging</option><option>Parking / Traffic</option>
-      <option>Healthcare</option><option>Education / Community Space</option><option>Public Toilet</option><option>Other Problem</option>
-    </select>
-    <div class="estimate" id="estimate">Estimated resolution time will appear here.</div>
-
-    <label>Photo <span class="muted">recommended</span></label>
-    <label class="upload"><input id="photo" name="photo" type="file" accept="image/*" capture="environment"><span>📷</span><div><b>Take / upload photo</b><small>Show the exact problem</small></div></label>
-    <img id="preview" class="preview" hidden>
-
-    <label>Location <span class="muted">recommended</span></label>
-    <div class="locationbox"><button type="button" id="gps">📍 Use current location</button><span id="loc">Not captured</span></div>
-    <input type="hidden" id="lat" name="latitude"><input type="hidden" id="lng" name="longitude">
-
-    <label>Description</label>
-    <textarea id="desc" name="description" rows="4" placeholder="Example: Street light not working near the market entrance."></textarea>
-
-    <label>Voice note <span class="muted">optional</span></label>
-    <div class="voicebox"><button type="button" id="voiceBtn">🎙️ Start recording</button><span id="voiceState">No recording</span></div>
-    <audio id="voicePreview" class="voicepreview" controls hidden></audio>
-    <label class="audiofallback">Or upload an audio file <input id="audioUpload" type="file" accept="audio/*"></label>
-    <input type="file" id="audioFile" name="audio" hidden>
-
-    <label>Phone <span class="muted">optional</span></label>
-    <input name="phone" type="tel" inputmode="tel" placeholder="For follow-up only">
-
-    <button class="primary" type="submit">Submit Complaint →</button>
-  </form>
-  <div id="result"></div>
-</section>
-
-<section class="card" id="trackBox">
-  <div class="sectionhead"><div><h2>Track your complaint</h2><p>Complaint ID enter karein.</p></div></div>
-  <div class="track"><input id="trackId" placeholder="CC-A1B2C3"><button id="track">Track</button></div>
-  <div id="trackResult"></div>
-</section>
-
-<section class="card" id="help">
-  <h2>Help & emergency</h2>
-  <div class="helpitem"><b>Emergency</b><a href="tel:112">112</a><small>For emergencies and immediate assistance.</small></div>
-  <div class="helpitem"><b>Nagar Sevak / office helpline</b><span>Verified number to be added</span><small>Use only the officially verified local number.</small></div>
-</section>
-
-<section class="card insight">
-  <h2>Community insights</h2>
-  <p>CEP survey ke 527 responses ke basis par water supply, roads, garbage/waste, drainage aur street lighting repeatedly reported issues mein rahe. Ye survey perceptions hain; individual complaints field-level verification ke liye submit ki ja sakti hain.</p>
-</section>
-</main>
-<nav class="bottom"><a class="active" href="#">🏠<span>Home</span></a><a href="#report">➕<span>Report</span></a><a href="#trackBox">🔎<span>Track</span></a><a href="/admin/">🔐<span>Admin</span></a></nav>
-</div>
-<script src="/citizen/app.js"></script>
-</body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b5d4b"><title>Apna Cheeta Camp · Civic Portal</title><link rel="preconnect" href="https://unpkg.com"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="/citizen/style.css"></head><body>
+<header class="nav"><a class="logo" href="#top"><span>ACC</span><div><b>Apna Cheeta Camp</b><small>Cheeta Camp & Trombay</small></div></a><div class="navlinks"><a href="#insights">Community data</a><a href="#track">Track</a><a class="admin" href="/admin/">Admin ↗</a></div></header>
+<main id="top"><section class="hero"><div class="heroCopy"><div class="eyebrow">COMMUNITY CIVIC COMPLAINT PORTAL</div><h1>Local problem?<br><em>Report it clearly.</em></h1><p>Photo, location, voice or text ke saath civic issue report karein — aur Complaint ID se progress track karein.</p><div class="heroActions"><button class="primary" data-go="report">Report an issue <span>→</span></button><button class="ghost" data-go="track">Track complaint</button></div><div class="trust"><span>● HTTPS secured</span><span>● No account required</span><span>● Mobile friendly</span></div></div><div class="heroVisual"><div class="localCard"><div class="pin">⌖</div><small>STUDY AREA</small><b>Cheeta Camp<br>& Trombay</b><p>Mumbai, Maharashtra</p></div><div class="surveyBadge"><b>527</b><span>community survey<br>responses</span></div></div></section>
+<section class="how"><div><b>01</b><span>Select issue</span></div><i>→</i><div><b>02</b><span>Add evidence</span></div><i>→</i><div><b>03</b><span>Confirm location</span></div><i>→</i><div><b>04</b><span>Submit</span></div><i>→</i><div><b>05</b><span>Track progress</span></div></section>
+<section class="reportWrap" id="report"><div class="sectionIntro"><div class="eyebrow">REPORT AN ISSUE</div><h2>Five simple steps.</h2><p>Only share details needed to understand the civic problem.</p></div><div class="wizard"><div class="progress"><span id="progressBar"></span></div><div class="stepNav" id="stepNav"></div><form id="form" enctype="multipart/form-data">
+<section class="stepPane active" data-step="1"><div class="paneHead"><span>Step 1 of 5</span><h3>What’s the problem?</h3><p>Select the category that best matches the issue.</p></div><input type="hidden" name="category" id="category"><div class="categories" id="categories"></div><div class="estimate" id="estimate">Select a category to continue.</div></section>
+<section class="stepPane" data-step="2"><div class="paneHead"><span>Step 2 of 5</span><h3>Add visual evidence</h3><p>A clear photo helps explain the problem faster.</p></div><label class="photoDrop"><input id="photo" name="photo" type="file" accept="image/*" capture="environment"><div id="photoPrompt"><b>📷 Take or upload a photo</b><span>JPG, PNG, WEBP · up to 10 MB</span></div><img id="preview" hidden alt="Selected complaint photo"></label><button type="button" class="textBtn" id="removePhoto" hidden>Remove photo</button></section>
+<section class="stepPane" data-step="3"><div class="paneHead"><span>Step 3 of 5</span><h3>Confirm the location</h3><p>Use GPS, then drag the pin if the exact issue is somewhere nearby.</p></div><div class="locationAction"><button type="button" class="gpsBtn" id="gps">⌖ Use my current location</button><div><b id="locTitle">Location not captured</b><span id="loc">You can also place the pin manually on the map.</span></div></div><div id="citizenMap" class="map"></div><div class="coord" id="coord">Tap the map or use GPS to place a complaint pin.</div><input type="hidden" id="lat" name="latitude"><input type="hidden" id="lng" name="longitude"><input type="hidden" id="accuracy" name="accuracy"></section>
+<section class="stepPane" data-step="4"><div class="paneHead"><span>Step 4 of 5</span><h3>Tell us what happened</h3><p>Type a short description or attach a voice note.</p></div><label class="field">Description <span id="charCount">0 / 1200</span><textarea id="desc" name="description" maxlength="1200" rows="5" placeholder="Example: Drain is overflowing near the lane entrance after rainfall."></textarea></label><div class="voiceCard"><div><b>🎙 Voice note</b><span id="voiceState">Optional · no recording</span></div><button type="button" id="voiceBtn">Start recording</button></div><audio id="voicePreview" controls hidden></audio><div class="voiceActions"><button type="button" class="textBtn" id="deleteVoice" hidden>Delete / re-record</button><label class="uploadAudio">or upload audio <input id="audioUpload" type="file" accept="audio/*"></label></div><input type="file" id="audioFile" name="audio" hidden><label class="field phone">Phone <small>optional, only for follow-up</small><input name="phone" type="tel" inputmode="tel" placeholder="Optional"></label></section>
+<section class="stepPane" data-step="5"><div class="paneHead"><span>Step 5 of 5</span><h3>Review before submitting</h3><p>Check the details below. You can go back to make changes.</p></div><div id="review" class="review"></div><div class="privacy">ⓘ This is a student CEP prototype. Do not enter unnecessary personal information.</div></section>
+<div class="wizardActions"><button type="button" class="back" id="backBtn">← Back</button><button type="button" class="primary" id="nextBtn">Continue →</button><button type="submit" class="primary" id="submitBtn" hidden>Submit complaint →</button></div></form><div id="result"></div></div></section>
+<section class="trackSection" id="track"><div class="trackCopy"><div class="eyebrow">TRACK COMPLAINT</div><h2>Know what stage<br>your report is at.</h2><p>Enter the Complaint ID received after submission.</p></div><div class="trackCard"><div class="trackInput"><input id="trackId" placeholder="CC-A1B2C3" autocomplete="off"><button id="trackBtn">Track</button></div><div id="trackResult" class="trackResult"><div class="emptyState">Your complaint status will appear here.</div></div></div></section>
+<section class="insights" id="insights"><div class="sectionIntro"><div class="eyebrow">CEP COMMUNITY SURVEY FINDINGS</div><h2>What residents reported.</h2><p>Primary survey, n=527. These are project survey findings, not official municipal statistics.</p></div><div class="insightGrid"><div class="bigStat"><small>RESPONSES</small><b>527</b><span>Cheeta Camp & Trombay study area</span></div><div class="topStat water"><small>MOST REPORTED</small><b>75.71%</b><span>Water supply · 399 respondents</span></div><div class="topStat road"><small>SECOND</small><b>44.40%</b><span>Roads · 234 respondents</span></div></div><div class="bars" id="surveyBars"></div><p class="note">Multiple responses were allowed; percentages therefore do not total 100%.</p></section>
+<section class="help"><div><div class="eyebrow">NEED HELP?</div><h2>Emergency assistance</h2><p>For emergencies and immediate assistance in India.</p></div><a href="tel:112"><small>EMERGENCY</small><b>112</b><span>Call now →</span></a></section></main>
+<footer><div><b>Apna Cheeta Camp</b><span>Community Civic Complaint Portal</span></div><p>CEP project · Data Visualization of Local Development Indicators</p></footer><div id="toast" class="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/citizen/app.js"></script></body></html>

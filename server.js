@@ -1,122 +1,17 @@
-const express = require("express");
-const path = require("path");
-const fs = require("fs");
-const crypto = require("crypto");
-const multer = require("multer");
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-const ROOT = __dirname;
-const DATA = path.join(ROOT, "data");
-const UPLOADS = path.join(DATA, "uploads");
-const DBFILE = path.join(DATA, "civic-data.json");
-fs.mkdirSync(UPLOADS, { recursive: true });
-
-function defaultDb(){
-  return { complaints: [], admins: [{ username: process.env.ADMIN_USER || "admin", password: process.env.ADMIN_PASSWORD || "admin123" }] };
-}
-function loadDb(){
-  try {
-    if(!fs.existsSync(DBFILE)) {
-      const d=defaultDb(); fs.writeFileSync(DBFILE, JSON.stringify(d,null,2)); return d;
-    }
-    const d=JSON.parse(fs.readFileSync(DBFILE,"utf8"));
-    if(!Array.isArray(d.complaints)) d.complaints=[];
-    if(!Array.isArray(d.admins) || !d.admins.length) d.admins=defaultDb().admins;
-    return d;
-  } catch(e) {
-    console.error("Database read error:",e.message);
-    return defaultDb();
-  }
-}
-function saveDb(d){
-  const tmp=DBFILE+".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(d,null,2));
-  fs.renameSync(tmp, DBFILE);
-}
-loadDb();
-
-const estimates = {
-  "Street Light": "2–3 working days",
-  "Water Supply": "Depends on issue",
-  "Road / Pothole": "3–7 working days",
-  "Garbage / Waste": "24–48 hours",
-  "Drainage / Waterlogging": "Depends on severity",
-  "Parking / Traffic": "3–7 working days",
-  "Healthcare": "Depends on issue",
-  "Education / Community Space": "Depends on issue",
-  "Public Toilet": "2–5 working days",
-  "Other Problem": "To be assessed"
-};
-
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: (_, __, cb) => cb(null, UPLOADS),
-    filename: (_, file, cb) => cb(null, Date.now()+"-"+crypto.randomBytes(6).toString("hex")+path.extname(file.originalname).toLowerCase())
-  }),
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (_, file, cb) => {
-    const ok = /^(image\/(jpeg|png|webp|heic|heif)|audio\/(webm|wav|mp4|mpeg))$/.test(file.mimetype);
-    cb(ok ? null : new Error("Unsupported file type"), ok);
-  }
-});
-
-app.use(express.json({limit:"1mb"}));
-app.use("/uploads", express.static(UPLOADS));
-app.use("/citizen", express.static(path.join(ROOT,"citizen")));
-app.use("/admin", express.static(path.join(ROOT,"admin")));
-app.get("/",(_,res)=>res.redirect("/citizen/"));
-
-function id(){ return "CC-"+crypto.randomBytes(3).toString("hex").toUpperCase(); }
-function auth(req,res,next){
-  if((req.headers.authorization||"")!=="Bearer demo-admin-session") return res.status(401).json({error:"Unauthorized"});
-  next();
-}
-app.get("/api/config",(_,res)=>res.json({area:"Cheeta Camp–Trombay",emergency:"112",estimates}));
-
-app.post("/api/complaints", upload.fields([{name:"photo",maxCount:1},{name:"audio",maxCount:1}]), (req,res)=>{
-  try{
-    const category=req.body.category||"Other Problem", now=new Date().toISOString();
-    const complaint={
-      id:id(), category, description:req.body.description||"",
-      photo_path:req.files?.photo?.[0]?"/uploads/"+req.files.photo[0].filename:null,
-      audio_path:req.files?.audio?.[0]?"/uploads/"+req.files.audio[0].filename:null,
-      latitude:req.body.latitude?Number(req.body.latitude):null,
-      longitude:req.body.longitude?Number(req.body.longitude):null,
-      address:req.body.address||"", reporter_phone:req.body.phone||"", status:"Pending",
-      expected_days:estimates[category]||"To be assessed", created_at:now, updated_at:now
-    };
-    const db=loadDb(); db.complaints.push(complaint); saveDb(db);
-    res.json({ok:true,complaint});
-  }catch(e){ res.status(400).json({error:e.message}); }
-});
-
-app.get("/api/complaints/:id",(req,res)=>{
-  const c=loadDb().complaints.find(x=>x.id===req.params.id.toUpperCase());
-  if(!c) return res.status(404).json({error:"Complaint not found"});
-  res.json(c);
-});
-
-app.post("/api/admin/login",(req,res)=>{
-  const {username,password}=req.body||{};
-  const a=loadDb().admins.find(x=>x.username===username && x.password===password);
-  if(!a) return res.status(401).json({error:"Invalid username or password"});
-  res.json({ok:true,token:"demo-admin-session"});
-});
-app.get("/api/admin/complaints",auth,(req,res)=>{
-  res.json(loadDb().complaints.sort((a,b)=>b.created_at.localeCompare(a.created_at)));
-});
-app.patch("/api/admin/complaints/:id",auth,(req,res)=>{
-  const allowed=["Pending","In Progress","Resolved"];
-  if(!allowed.includes(req.body.status)) return res.status(400).json({error:"Invalid status"});
-  const db=loadDb(), c=db.complaints.find(x=>x.id===req.params.id);
-  if(!c) return res.status(404).json({error:"Complaint not found"});
-  c.status=req.body.status; c.updated_at=new Date().toISOString(); saveDb(db); res.json({ok:true});
-});
-app.get("/api/admin/summary",auth,(req,res)=>{
-  const out={total:0,Pending:0,"In Progress":0,Resolved:0};
-  for(const c of loadDb().complaints){ out.total++; if(Object.prototype.hasOwnProperty.call(out,c.status)) out[c.status]++; }
-  res.json(out);
-});
-app.use((err,req,res,next)=>res.status(400).json({error:err.message||"Request failed"}));
-app.listen(PORT,()=>console.log(`Apna Cheeta Camp portal: http://localhost:${PORT}`));
+const express=require('express'),path=require('path'),fs=require('fs'),crypto=require('crypto'),multer=require('multer');
+const app=express(),PORT=process.env.PORT||3000,ROOT=__dirname,DATA=path.join(ROOT,'data'),UPLOADS=path.join(DATA,'uploads'),DBFILE=path.join(DATA,'civic-data.json');
+fs.mkdirSync(UPLOADS,{recursive:true});
+const estimates={'Street Light':'2–3 working days','Water Supply':'Depends on issue','Road / Pothole':'3–7 working days','Garbage / Waste':'24–48 hours','Drainage / Waterlogging':'Depends on severity','Parking / Traffic':'3–7 working days','Healthcare':'Depends on issue','Education / Community Space':'Depends on issue','Public Toilet':'2–5 working days','Other Problem':'To be assessed'};
+function defaultDb(){return{complaints:[],admins:[{username:process.env.ADMIN_USER||'admin',password:process.env.ADMIN_PASSWORD||'admin123'}]}}
+function loadDb(){try{if(!fs.existsSync(DBFILE)){let d=defaultDb();fs.writeFileSync(DBFILE,JSON.stringify(d,null,2));return d}let d=JSON.parse(fs.readFileSync(DBFILE,'utf8'));d.complaints=Array.isArray(d.complaints)?d.complaints:[];d.admins=Array.isArray(d.admins)&&d.admins.length?d.admins:defaultDb().admins;for(const c of d.complaints){if(!Array.isArray(c.status_history))c.status_history=[{status:c.status||'Submitted',at:c.created_at||new Date().toISOString()}]}return d}catch(e){console.error('Database read error:',e.message);return defaultDb()}}
+function saveDb(d){const t=DBFILE+'.tmp';fs.writeFileSync(t,JSON.stringify(d,null,2));fs.renameSync(t,DBFILE)}loadDb();
+const upload=multer({storage:multer.diskStorage({destination:(_,__,cb)=>cb(null,UPLOADS),filename:(_,f,cb)=>cb(null,Date.now()+'-'+crypto.randomBytes(6).toString('hex')+path.extname(f.originalname).toLowerCase())}),limits:{fileSize:10*1024*1024},fileFilter:(_,f,cb)=>{const ok=/^(image\/(jpeg|png|webp|heic|heif)|audio\/(webm|wav|mp4|mpeg|x-m4a|aac))$/.test(f.mimetype);cb(ok?null:new Error('Unsupported file type'),ok)}});
+app.use(express.json({limit:'1mb'}));app.use('/uploads',express.static(UPLOADS));app.use('/citizen',express.static(path.join(ROOT,'citizen')));app.use('/admin',express.static(path.join(ROOT,'admin')));app.get('/',(_,r)=>r.redirect('/citizen/'));
+const sessions=new Map();function newId(){return'CC-'+crypto.randomBytes(3).toString('hex').toUpperCase()}function auth(req,res,next){const t=(req.headers.authorization||'').replace(/^Bearer\s+/,'');if(!t||!sessions.has(t))return res.status(401).json({error:'Unauthorized'});next()}
+app.get('/api/config',(_,r)=>r.json({area:'Cheeta Camp–Trombay',emergency:'112',estimates,survey:{n:527,items:[['Water Supply',399,75.71],['Roads',234,44.40],['Garbage',138,26.19],['Drainage / Waterlogging',80,15.18],['Street Lights',56,10.63],['Public Toilets',37,7.02],['Transport',31,5.88],['Healthcare',23,4.36],['Education',22,4.17]]}}));
+app.post('/api/complaints',upload.fields([{name:'photo',maxCount:1},{name:'audio',maxCount:1}]),(req,res)=>{try{const category=String(req.body.category||'').trim();if(!Object.keys(estimates).includes(category))throw Error('Please select a valid complaint category');const description=String(req.body.description||'').trim().slice(0,1200);const rawLat=req.body.latitude,rawLon=req.body.longitude;let latitude=null,longitude=null;if(rawLat!==''&&rawLon!==''&&rawLat!=null&&rawLon!=null){latitude=Number(rawLat);longitude=Number(rawLon);if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude<-90||latitude>90||longitude<-180||longitude>180||(latitude===0&&longitude===0)){latitude=null;longitude=null}}const now=new Date().toISOString();const complaint={id:newId(),category,description,photo_path:req.files?.photo?.[0]?'/uploads/'+req.files.photo[0].filename:null,audio_path:req.files?.audio?.[0]?'/uploads/'+req.files.audio[0].filename:null,latitude,longitude,accuracy:req.body.accuracy?Number(req.body.accuracy):null,reporter_phone:String(req.body.phone||'').trim().slice(0,30),status:'Submitted',expected_days:estimates[category],created_at:now,updated_at:now,status_history:[{status:'Submitted',at:now}]};const db=loadDb();db.complaints.push(complaint);saveDb(db);res.json({ok:true,complaint})}catch(e){res.status(400).json({error:e.message})}});
+app.get('/api/complaints/:id',(req,res)=>{const c=loadDb().complaints.find(x=>x.id===String(req.params.id).toUpperCase());if(!c)return res.status(404).json({error:'Complaint not found. Check the ID and try again.'});res.json(c)});
+app.post('/api/admin/login',(req,res)=>{const{username,password}=req.body||{},a=loadDb().admins.find(x=>x.username===username&&x.password===password);if(!a)return res.status(401).json({error:'Invalid username or password'});const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{username,created:Date.now()});res.json({ok:true,token})});
+app.get('/api/admin/complaints',auth,(_,res)=>res.json(loadDb().complaints.sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))));
+app.patch('/api/admin/complaints/:id',auth,(req,res)=>{const allowed=['Submitted','Assigned','In Progress','Resolved'];if(!allowed.includes(req.body.status))return res.status(400).json({error:'Invalid status'});const db=loadDb(),c=db.complaints.find(x=>x.id===req.params.id);if(!c)return res.status(404).json({error:'Complaint not found'});if(c.status!==req.body.status){c.status=req.body.status;c.updated_at=new Date().toISOString();c.status_history=Array.isArray(c.status_history)?c.status_history:[];c.status_history.push({status:c.status,at:c.updated_at})}saveDb(db);res.json({ok:true,complaint:c})});
+app.use((err,req,res,next)=>{console.error(err.message);res.status(400).json({error:err.message||'Request failed'})});app.listen(PORT,()=>console.log(`Apna Cheeta Camp V3: http://localhost:${PORT}`));
